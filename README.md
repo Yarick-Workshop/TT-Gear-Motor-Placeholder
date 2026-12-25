@@ -80,14 +80,20 @@ rotate([0, -90, 0])
 
 See `get_tt_motor_parameter()` in [TT-Motor-Library.scad](TT-Motor-Library.scad) for the full list of supported parameter names and current default dimension values.
 
-- `get_tt_motor_parameter( name )` — Case-insensitive lookup for physical TT motor dimensions not passed explicitly as module arguments (for example, `"gearbox_height"`, `"gearbox_width"`, `"shaft_offset"`, `"shaft_diameter"`, `"shaft_dd_length"`, `"shaft_round_length"`). Triggers an `assert` if `name` is not a string or does not match a known parameter.
+- `get_tt_motor_parameter(name)` — Case-insensitive lookup for physical TT motor dimensions not passed explicitly as module arguments (for example, `"gearbox_height"`, `"gearbox_width"`, `"shaft_offset"`, `"shaft_diameter"`, `"shaft_dd_length"`, `"shaft_round_length"`). Triggers an `assert` if `name` is not a string or does not match a known parameter.
   - **Returns:** The matching dimension value from [TT-Motor-Library.scad](TT-Motor-Library.scad)
-- `get_tt_motor_shaft_placeholder_round_length( gearbox_clearance = placeholder_Shaft_Gearbox_Clearance )` — Round collar length stopping `gearbox_clearance` short of the gearbox wall.
+  - **Mounting hole coordinate conventions:**
+    - `"mounting_hole_couple_offset"` is measured along local `+Y` from the **gearbox front face** (`origin_lengthwise = "front"`), **not** from the default `"shaft"` origin (place at `Y = get_tt_motor_origin_lengthwise_offset(mode) + get_tt_motor_parameter("mounting_hole_couple_offset")`).
+    - `"mounting_hole_couple_distance"` is the center-to-center separation between the two rear mounting holes along the local `X` (gearbox height) axis, at `±distance / 2` from the gearbox centerline (matching world `Z` after `rotate([0, -90, 0])`).
+    - `"mounting_hole_single_offset"` returns a **positive** distance ahead of the gearbox front face, so relative to the gearbox front face the front lug hole sits at local `Y = -get_tt_motor_parameter("mounting_hole_single_offset")` (or `Y = get_tt_motor_origin_lengthwise_offset(mode) - get_tt_motor_parameter("mounting_hole_single_offset")` for a given `origin_lengthwise` mode).
+- `get_tt_motor_shaft_placeholder_round_length(gearbox_clearance = placeholder_Shaft_Gearbox_Clearance)` — Round collar length stopping `gearbox_clearance` short of the gearbox wall. Snaps values within `1e-6` of `0` (`abs(raw_len) < 1e-6`) to `0` and asserts non-negative `gearbox_clearance` and result.
   - **Returns:** `get_tt_motor_parameter("shaft_round_length") - get_tt_motor_parameter("gearbox_width") / 2 - gearbox_clearance`
-- `get_tt_motor_shaft_test_outer_diameter( hub_diameter = 0, clearance = placeholder_Shaft_Clearance )` — Safe outer diameter for `tt_motor_shaft_hole_test()`.
+- `get_tt_motor_shaft_test_outer_diameter(hub_diameter = 0, clearance = placeholder_Shaft_Clearance)` — Safe outer diameter for `tt_motor_shaft_hole_test()`.
   - **Returns:** `max(hub_diameter > 0 ? hub_diameter + 4 : 0, get_tt_motor_parameter("shaft_diameter") + 2 * clearance + 8)`
-- `get_tt_motor_origin_lengthwise_offset( mode = origin_Lengthwise )` — Lengthwise (`Y`) translation offset for aligning `"shaft"` (default) or `"front"` at `Y = 0`, matching `tt_motor_preview()` and `tt_motor_placeholder()`. Triggers an `assert` on unknown modes.
+- `get_tt_motor_origin_lengthwise_offset(mode = origin_Lengthwise)` — Lengthwise (`Y`) translation offset for aligning `"shaft"` (default) or `"front"` at `Y = 0`, matching `tt_motor_preview()` and `tt_motor_placeholder()`. Triggers an `assert` on unknown modes.
   - **Returns:** `-get_tt_motor_parameter("shaft_offset")` for `"shaft"`, or `0` for `"front"`
+- `get_motor130_body_diameter()` — Outer diameter of the 130 DC motor body (`20` mm). Defined in [Motor-130-Library.scad](Motor-130-Library.scad) and re-exported when importing `use <TT-Motor-Library.scad>`.
+  - **Returns:** `20`
 
 ## Shaft Cutouts & Fit Calibration (`tt_motor_shaft_placeholder`, `tt_motor_shaft_hole_test`)
 
