@@ -91,8 +91,8 @@ See [TT-Motor-Library.scad](TT-Motor-Library.scad) for current default dimension
 | `get_tt_motor_shaft_diameter()` | Returns `wheelShaft_Diameter`. |
 | `get_tt_motor_shaft_dd_thickness()` | Returns `wheelShaft_DD_Thickness`. |
 | `get_tt_motor_shaft_dd_length()` | Returns `wheelShaft_DD_Length`. |
-| `get_tt_motor_shaft_placeholder_round_length(gearbox_clearance = placeholder_Shaft_Gearbox_Clearance)` | Returns the round collar length stopping `gearbox_clearance` short of the gearbox wall. |
-| `get_tt_motor_shaft_test_outer_diameter(hub_diameter = 0, clearance = placeholder_Shaft_Clearance)` | Returns a safe outer diameter for `tt_motor_shaft_hole_test()`. |
+| `get_tt_motor_shaft_placeholder_round_length( gearbox_clearance = placeholder_Shaft_Gearbox_Clearance )` | Returns the round collar length stopping `gearbox_clearance` short of the gearbox wall. |
+| `get_tt_motor_shaft_test_outer_diameter( hub_diameter = 0, clearance = placeholder_Shaft_Clearance )` | Returns a safe outer diameter for `tt_motor_shaft_hole_test()`. |
 
 ## Shaft Cutouts & Fit Calibration (`tt_motor_shaft_placeholder`, `tt_motor_shaft_hole_test`)
 
