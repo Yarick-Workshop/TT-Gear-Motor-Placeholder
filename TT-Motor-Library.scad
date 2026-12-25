@@ -106,6 +106,22 @@ function tt_motor_gearbox_height() =
     assert(gearBox_Height > 0, "gearBox_Height must be positive")
     gearBox_Height;
 
+function tt_motor_gearbox_width() =
+    assert(gearBox_Width > 0, "gearBox_Width must be positive")
+    gearBox_Width;
+
+function tt_motor_mounting_hole_couple_offset() =
+    assert(mountingHole_Couple_Offset > 0, "mountingHole_Couple_Offset must be positive")
+    mountingHole_Couple_Offset;
+
+function tt_motor_mounting_hole_couple_distance() =
+    assert(mountingHole_Couple_Distance > 0, "mountingHole_Couple_Distance must be positive")
+    mountingHole_Couple_Distance;
+
+function tt_motor_mounting_hole_single_offset() =
+    assert(mountingHole_Single_Offset > 0, "mountingHole_Single_Offset must be positive")
+    mountingHole_Single_Offset;
+
 function wheel_shaft_round_part_length() =
     assert(wheelShaft_DD_Length >= 0, "wheelShaft_DD_Length must be non-negative")
     assert(
@@ -130,9 +146,8 @@ function tt_motor_shaft_dd_length() =
 
 function tt_motor_shaft_placeholder_round_length(gearbox_clearance = placeholder_Shaft_Gearbox_Clearance) =
     let(
-        raw_len = wheel_shaft_round_part_length() - gearBox_Width / 2 - gearbox_clearance,
+        raw_len = wheel_shaft_round_part_length() - tt_motor_gearbox_width() / 2 - gearbox_clearance,
         round_len = abs(raw_len) < 1e-6 ? 0 : raw_len)
-    assert(gearBox_Width > 0, "gearBox_Width must be positive")
     assert(gearbox_clearance >= 0, "gearbox_clearance must be non-negative")
     assert(round_len >= 0, "gearbox_clearance leaves negative exposed round shaft length")
     round_len;

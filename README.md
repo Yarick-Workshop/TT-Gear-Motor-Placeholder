@@ -79,6 +79,10 @@ rotate([0, -90, 0])
 ## Helper Functions
 
 - `tt_motor_gearbox_height()` — returns `gearBox_Height` (`22.44` mm by default) so callers can derive vertical shaft placement and cavity floor thickness without hard-coding dimensions.
+- `tt_motor_gearbox_width()` — returns `gearBox_Width` (`18.7` mm by default).
+- `tt_motor_mounting_hole_couple_offset()` — returns `mountingHole_Couple_Offset` (`31.1` mm by default, distance from the gearbox front face to the rear mounting hole couple).
+- `tt_motor_mounting_hole_couple_distance()` — returns `mountingHole_Couple_Distance` (`17.5` mm by default, center-to-center distance between the two rear mounting holes).
+- `tt_motor_mounting_hole_single_offset()` — returns `mountingHole_Single_Offset` (`2.4` mm by default, distance ahead of the gearbox front face to the front mounting lug hole).
 - `wheel_shaft_round_part_length()` — returns the distance from shaft center to the DD shoulder (`wheelShaft_Length / 2 - wheelShaft_DD_Length`, `11` mm by default).
 - `tt_motor_shaft_diameter()` — returns `wheelShaft_Diameter` (`5.5` mm by default).
 - `tt_motor_shaft_dd_thickness()` — returns `wheelShaft_DD_Thickness` (`3.7` mm by default).
