@@ -184,7 +184,7 @@ def test_positive_use_and_case_insensitivity(entries: list[tuple[str, str]]) -> 
             f'assert(v_lo_{idx} == v_mx_{idx}, "Mixed-case mismatch for {key}");',
         ])
 
-    # Also check the remaining parameterized helpers still work under `use <>`.
+    # Also check the remaining parameterized helpers and re-exported Motor-130 getter under `use <>`.
     lines.extend([
         'assert(is_num(get_tt_motor_shaft_placeholder_round_length()), "placeholder round length not numeric");',
         'assert(is_num(get_tt_motor_shaft_test_outer_diameter()), "shaft test outer diameter not numeric");',
@@ -192,12 +192,23 @@ def test_positive_use_and_case_insensitivity(entries: list[tuple[str, str]]) -> 
         'assert(get_tt_motor_origin_lengthwise_offset() == -get_tt_motor_parameter("shaft_offset"), "default origin offset mismatch");',
         'assert(get_tt_motor_origin_lengthwise_offset("shaft") == -get_tt_motor_parameter("shaft_offset"), "shaft origin offset mismatch");',
         'assert(get_tt_motor_origin_lengthwise_offset("front") == 0, "front origin offset mismatch");',
+        'assert(get_motor130_body_diameter() == 20, "re-exported get_motor130_body_diameter() mismatch");',
     ])
 
     returncode, combined = run_openscad("\n".join(lines) + "\n")
     if returncode != 0 or "ERROR:" in combined or "WARNING:" in combined:
         raise AssertionError(
             f"Positive `use <>` test failed (exit {returncode}):\n{combined}"
+        )
+
+    motor130_scad = "\n".join([
+        f"use <{MOTOR130_LIBRARY_PATH.as_posix()}>",
+        'assert(get_motor130_body_diameter() == 20, "direct get_motor130_body_diameter() mismatch");',
+    ]) + "\n"
+    returncode, combined = run_openscad(motor130_scad)
+    if returncode != 0 or "ERROR:" in combined or "WARNING:" in combined:
+        raise AssertionError(
+            f"Direct Motor-130 `use <>` test failed (exit {returncode}):\n{combined}"
         )
 
 
