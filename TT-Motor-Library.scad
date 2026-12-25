@@ -191,12 +191,12 @@ placeholder_Neg_X_Extent = max(
     motor_Side_Offset + motor_Box_Width / 2 + placeholder_Clearance);
 preview_Placeholder_Offset = preview_Pos_X_Extent + placeholder_Neg_X_Extent + preview_Gap;
 
-function origin_lengthwise_offset(mode) =
+function get_tt_motor_origin_lengthwise_offset(mode = origin_Lengthwise) =
     mode == "shaft" ? -wheelShaft_Offset :
     mode == "front" ? 0 :
     assert(false, str("Unknown origin_Lengthwise mode: ", mode));
 
-function origin_heightwise_offset(mode) =
+function _tt_motor_origin_heightwise_offset(mode) =
     mode == "shaft" ? 0 :
     mode == "top" ? gearBox_Height / 2 :
     mode == "bottom" ? -gearBox_Height / 2 :
@@ -376,8 +376,8 @@ module tt_motor_preview(
     assert(is_bool(show_shaft), "show_shaft must be a boolean");
     assert(is_bool(show_seam), "show_seam must be a boolean");
 
-    origin_x = origin_heightwise_offset(origin_heightwise);
-    origin_y = origin_lengthwise_offset(origin_lengthwise);
+    origin_x = _tt_motor_origin_heightwise_offset(origin_heightwise);
+    origin_y = get_tt_motor_origin_lengthwise_offset(origin_lengthwise);
 
     if (show_body || show_shaft || $children > 0)
         translate([origin_x, origin_y, 0])
@@ -551,7 +551,7 @@ module tt_motor_placeholder(
     motor_box_length = motor_rear_y + clearance - motor_box_front_y;
     motor_box_height = _tt_motor_placeholder_motor_box_height();
 
-    translate([origin_heightwise_offset(origin_heightwise), origin_lengthwise_offset(origin_lengthwise), 0])
+    translate([_tt_motor_origin_heightwise_offset(origin_heightwise), get_tt_motor_origin_lengthwise_offset(origin_lengthwise), 0])
         union()
         {
             // main gearbox box
@@ -634,8 +634,8 @@ module tt_motor_test_enclosure(
         str("Unknown part '", part, "', expected one of: both, pos_z, neg_z"));
     assert(is_bool(assembled), "assembled must be a boolean");
 
-    origin_x = origin_heightwise_offset(origin_heightwise);
-    origin_y = origin_lengthwise_offset(origin_lengthwise);
+    origin_x = _tt_motor_origin_heightwise_offset(origin_heightwise);
+    origin_y = get_tt_motor_origin_lengthwise_offset(origin_lengthwise);
 
     ext = _tt_motor_placeholder_extents(clearance);
     outer_min_x = ext[0] - min_wall_thickness;
@@ -755,8 +755,8 @@ module tt_motor_projection(
             "WARNING: tt_motor_projection(): low curve resolution ($fn=", $fn, ", $fa=", $fa, ", $fs=", $fs,
             "); circular holes and corner roundings may export as coarse polygons. Set e.g. $fn = 64."));
 
-    origin_x = origin_heightwise_offset(origin_heightwise);
-    origin_y = origin_lengthwise_offset(origin_lengthwise);
+    origin_x = _tt_motor_origin_heightwise_offset(origin_heightwise);
+    origin_y = get_tt_motor_origin_lengthwise_offset(origin_lengthwise);
 
     side_half_x = _tt_motor_preview_half_height();
     // rotate([0, -90, 0]) maps local Z -> X' = -Z, so top view min X = -(max local Z)

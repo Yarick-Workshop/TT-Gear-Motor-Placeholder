@@ -86,6 +86,8 @@ See `get_tt_motor_parameter()` in [TT-Motor-Library.scad](TT-Motor-Library.scad)
   - **Returns:** `get_tt_motor_parameter("shaft_round_length") - get_tt_motor_parameter("gearbox_width") / 2 - gearbox_clearance`
 - `get_tt_motor_shaft_test_outer_diameter( hub_diameter = 0, clearance = placeholder_Shaft_Clearance )` — Safe outer diameter for `tt_motor_shaft_hole_test()`.
   - **Returns:** `max(hub_diameter > 0 ? hub_diameter + 4 : 0, get_tt_motor_parameter("shaft_diameter") + 2 * clearance + 8)`
+- `get_tt_motor_origin_lengthwise_offset( mode = origin_Lengthwise )` — Lengthwise (`Y`) translation offset for aligning `"shaft"` (default) or `"front"` at `Y = 0`, matching `tt_motor_preview()` and `tt_motor_placeholder()`. Triggers an `assert` on unknown modes.
+  - **Returns:** `-get_tt_motor_parameter("shaft_offset")` for `"shaft"`, or `0` for `"front"`
 
 ## Shaft Cutouts & Fit Calibration (`tt_motor_shaft_placeholder`, `tt_motor_shaft_hole_test`)
 

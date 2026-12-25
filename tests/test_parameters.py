@@ -11,6 +11,9 @@ import tempfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIBRARY_PATH = REPO_ROOT / "TT-Motor-Library.scad"
+MOTOR130_LIBRARY_PATH = REPO_ROOT / "Motor-130-Library.scad"
+
+FUNCTION_DEF_RE = re.compile(r"^\s*function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", re.MULTILINE)
 
 # Extract the `params = [ ... ]` block inside `function get_tt_motor_parameter(name)`.
 PARAMS_BLOCK_RE = re.compile(
@@ -186,6 +189,9 @@ def test_positive_use_and_case_insensitivity(entries: list[tuple[str, str]]) -> 
         'assert(is_num(get_tt_motor_shaft_placeholder_round_length()), "placeholder round length not numeric");',
         'assert(is_num(get_tt_motor_shaft_test_outer_diameter()), "shaft test outer diameter not numeric");',
         'assert(get_tt_motor_shaft_test_outer_diameter(hub_diameter = 12) == 16, "custom hub_diameter mismatch");',
+        'assert(get_tt_motor_origin_lengthwise_offset() == -get_tt_motor_parameter("shaft_offset"), "default origin offset mismatch");',
+        'assert(get_tt_motor_origin_lengthwise_offset("shaft") == -get_tt_motor_parameter("shaft_offset"), "shaft origin offset mismatch");',
+        'assert(get_tt_motor_origin_lengthwise_offset("front") == 0, "front origin offset mismatch");',
     ])
 
     returncode, combined = run_openscad("\n".join(lines) + "\n")
@@ -247,6 +253,48 @@ def test_negative_cases() -> None:
             )
 
 
+def test_origin_helpers_and_naming_convention() -> None:
+    """Verify function naming rules (get_* or _*), origin helper assertions, and heightwise module usage."""
+    for scad_path in (LIBRARY_PATH, MOTOR130_LIBRARY_PATH):
+        scad_source = scad_path.read_text(encoding="utf-8")
+        bad_functions = [
+            name
+            for name in FUNCTION_DEF_RE.findall(scad_source)
+            if not (name.startswith("get_") or name.startswith("_"))
+        ]
+        if bad_functions:
+            raise AssertionError(
+                f"Unprefixed function(s) in {scad_path.name} (must start with 'get_' or '_'): "
+                + ", ".join(bad_functions)
+            )
+
+    for arg_expr in ('"invalid"', '"SHAFT"', '""', "123", "undef"):
+        scad_code = (
+            f"use <{LIBRARY_PATH.as_posix()}>\n"
+            f"_val = get_tt_motor_origin_lengthwise_offset({arg_expr});\n"
+            f"echo(_val);\n"
+        )
+        returncode, combined = run_openscad(scad_code)
+        if "ERROR: Assertion" not in combined or "Unknown origin_Lengthwise mode" not in combined:
+            raise AssertionError(
+                f"Negative test get_tt_motor_origin_lengthwise_offset({arg_expr}) did not fail with "
+                f"expected assertion (exit {returncode}):\n{combined}"
+            )
+
+    # Exercise internal _tt_motor_origin_heightwise_offset() through public modules under `use <>`.
+    heightwise_scad = "\n".join([
+        f"use <{LIBRARY_PATH.as_posix()}>",
+        'for (h = ["shaft", "top", "bottom"])',
+        '    for (l = ["shaft", "front"])',
+        '        tt_motor_placeholder(origin_lengthwise = l, origin_heightwise = h);',
+    ]) + "\n"
+    returncode, combined = run_openscad(heightwise_scad)
+    if returncode != 0 or "ERROR:" in combined or "WARNING:" in combined:
+        raise AssertionError(
+            f"Origin heightwise/lengthwise module smoke test failed (exit {returncode}):\n{combined}"
+        )
+
+
 def main() -> int:
     source = LIBRARY_PATH.read_text(encoding="utf-8")
     entries = extract_parameter_entries(source)
@@ -263,6 +311,9 @@ def main() -> int:
 
     test_negative_cases()
     print("PASS: Negative assertion cases (10 invalid inputs)")
+
+    test_origin_helpers_and_naming_convention()
+    print("PASS: Function naming convention & origin helper tests")
 
     return 0
 
