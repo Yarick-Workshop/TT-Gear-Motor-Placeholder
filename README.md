@@ -80,19 +80,19 @@ rotate([0, -90, 0])
 
 See [TT-Motor-Library.scad](TT-Motor-Library.scad) for current default dimension values.
 
-| Function | Description |
-| --- | --- |
-| `get_tt_motor_gearbox_height()` | Returns `gearBox_Height` so callers can derive vertical shaft placement and cavity floor thickness without hard-coding dimensions. |
-| `get_tt_motor_gearbox_width()` | Returns `gearBox_Width`. |
-| `get_tt_motor_mounting_hole_couple_offset()` | Returns `mountingHole_Couple_Offset` — distance from the gearbox front face to the rear mounting hole couple. |
-| `get_tt_motor_mounting_hole_couple_distance()` | Returns `mountingHole_Couple_Distance` — center-to-center distance between the two rear mounting holes. |
-| `get_tt_motor_mounting_hole_single_offset()` | Returns `mountingHole_Single_Offset` — distance ahead of the gearbox front face to the front mounting lug hole. |
-| `get_tt_motor_shaft_round_length()` | Returns `wheelShaft_Length / 2 - wheelShaft_DD_Length` — distance from shaft center to the DD shoulder. |
-| `get_tt_motor_shaft_diameter()` | Returns `wheelShaft_Diameter`. |
-| `get_tt_motor_shaft_dd_thickness()` | Returns `wheelShaft_DD_Thickness`. |
-| `get_tt_motor_shaft_dd_length()` | Returns `wheelShaft_DD_Length`. |
-| `get_tt_motor_shaft_placeholder_round_length( gearbox_clearance = placeholder_Shaft_Gearbox_Clearance )` | Returns the round collar length stopping `gearbox_clearance` short of the gearbox wall. |
-| `get_tt_motor_shaft_test_outer_diameter( hub_diameter = 0, clearance = placeholder_Shaft_Clearance )` | Returns a safe outer diameter for `tt_motor_shaft_hole_test()`. |
+| Function | Returns | Description |
+| --- | --- | --- |
+| `get_tt_motor_gearbox_height()` | `gearBox_Height` | Gearbox height, allowing callers to derive vertical shaft placement and cavity floor thickness without hard-coding dimensions. |
+| `get_tt_motor_gearbox_width()` | `gearBox_Width` | Gearbox width (along the wheel shaft axis). |
+| `get_tt_motor_mounting_hole_couple_offset()` | `mountingHole_Couple_Offset` | Distance from the gearbox front face to the rear mounting hole couple. |
+| `get_tt_motor_mounting_hole_couple_distance()` | `mountingHole_Couple_Distance` | Center-to-center distance between the two rear mounting holes. |
+| `get_tt_motor_mounting_hole_single_offset()` | `mountingHole_Single_Offset` | Distance ahead of the gearbox front face to the front mounting lug hole. |
+| `get_tt_motor_shaft_round_length()` | `wheelShaft_Length / 2 - wheelShaft_DD_Length` | Distance from shaft center to the DD shoulder. |
+| `get_tt_motor_shaft_diameter()` | `wheelShaft_Diameter` | Wheel shaft outer diameter. |
+| `get_tt_motor_shaft_dd_thickness()` | `wheelShaft_DD_Thickness` | Flat-to-flat thickness of the DD shaft section. |
+| `get_tt_motor_shaft_dd_length()` | `wheelShaft_DD_Length` | Length of the flat DD section on each shaft end. |
+| `get_tt_motor_shaft_placeholder_round_length( gearbox_clearance = placeholder_Shaft_Gearbox_Clearance )` | `get_tt_motor_shaft_round_length() - get_tt_motor_gearbox_width() / 2 - gearbox_clearance` | Round collar length stopping `gearbox_clearance` short of the gearbox wall. |
+| `get_tt_motor_shaft_test_outer_diameter( hub_diameter = 0, clearance = placeholder_Shaft_Clearance )` | `max(hub_diameter > 0 ? hub_diameter + 4 : 0, get_tt_motor_shaft_diameter() + 2 * clearance + 8)` | Safe outer diameter for `tt_motor_shaft_hole_test()`. |
 
 ## Shaft Cutouts & Fit Calibration (`tt_motor_shaft_placeholder`, `tt_motor_shaft_hole_test`)
 
