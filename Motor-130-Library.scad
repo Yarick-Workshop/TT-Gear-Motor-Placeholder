@@ -10,6 +10,7 @@
         - https://www.makerstore.com.au/product/elec-130motor-dc6v/
 */
 
+// TODO: decide whether to keep as a standalone getter or migrate to get_motor130_parameter(name) if more parameters are exposed.
 function get_motor130_body_diameter() = 20;
 
 // TODO, polish!
