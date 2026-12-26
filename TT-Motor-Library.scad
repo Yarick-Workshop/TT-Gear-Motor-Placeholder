@@ -102,47 +102,66 @@ preview_Fn = 64;
 /* [Hidden] */
 EPSILON = 0.01;
 
-function tt_motor_gearbox_height() =
-    assert(gearBox_Height > 0, "gearBox_Height must be positive")
-    gearBox_Height;
+function _tt_motor_str_lower(s) =
+    chr([for (c = s) let(o = ord(c)) (o >= 65 && o <= 90) ? o + 32 : o]);
 
-function wheel_shaft_round_part_length() =
-    assert(wheelShaft_DD_Length >= 0, "wheelShaft_DD_Length must be non-negative")
-    assert(
-        wheelShaft_Length > 2 * wheelShaft_DD_Length,
-        "wheelShaft_Length must be greater than 2 * wheelShaft_DD_Length")
-    wheelShaft_Length / 2 - wheelShaft_DD_Length;
-
-function tt_motor_shaft_diameter() =
-    assert(wheelShaft_Diameter > 0, "wheelShaft_Diameter must be positive")
-    wheelShaft_Diameter;
-
-function tt_motor_shaft_dd_thickness() =
-    assert(wheelShaft_DD_Thickness > 0, "wheelShaft_DD_Thickness must be positive")
-    assert(
-        wheelShaft_DD_Thickness <= tt_motor_shaft_diameter(),
-        "wheelShaft_DD_Thickness must not exceed wheelShaft_Diameter")
-    wheelShaft_DD_Thickness;
-
-function tt_motor_shaft_dd_length() =
-    assert(wheelShaft_DD_Length > 0, "wheelShaft_DD_Length must be positive")
-    wheelShaft_DD_Length;
-
-function tt_motor_shaft_placeholder_round_length(gearbox_clearance = placeholder_Shaft_Gearbox_Clearance) =
+// TODO: consider expanding validation of remaining top-level Customizer dimensions in drawing modules (core gearbox/shaft and belt_* dimensions are validated there).
+function get_tt_motor_parameter(name) =
+    assert(is_string(name), "Parameter name must be a string")
     let(
-        raw_len = wheel_shaft_round_part_length() - gearBox_Width / 2 - gearbox_clearance,
+        key = _tt_motor_str_lower(name),
+        params = [
+            // Gearbox
+            ["gearbox_length", gearBox_Length],
+            ["gearbox_height", gearBox_Height],
+            ["gearbox_width", gearBox_Width],
+            ["gearbox_pin_diameter", gearBox_Pin_Diameter],
+            ["gearbox_pin_height", gearBox_Pin_Height],
+            ["gearbox_pin_offset", gearBox_Pin_Offset],
+            // Mounting holes & front lug
+            ["mounting_hole_couple_offset", mountingHole_Couple_Offset],
+            ["mounting_hole_couple_distance", mountingHole_Couple_Distance],
+            ["mounting_hole_single_offset", mountingHole_Single_Offset],
+            ["mounting_hole_box_length", mountingHoleBox_Length],
+            ["mounting_hole_box_height", mountingHoleBox_Height],
+            ["mounting_hole_box_width", mountingHoleBox_Width],
+            // Wheel shaft
+            ["shaft_length", wheelShaft_Length],
+            ["shaft_offset", wheelShaft_Offset],
+            ["shaft_round_length", wheelShaft_Round_Length],
+            ["shaft_diameter", wheelShaft_Diameter],
+            ["shaft_inner_diameter", wheelShaft_Inner_Diameter],
+            ["shaft_dd_thickness", wheelShaft_DD_Thickness],
+            ["shaft_dd_length", wheelShaft_DD_Length],
+            // Motor / rear assembly
+            ["motor_offset", motor_Offset],
+            ["motor_base_length", motorBase_Length],
+            ["motor_base_thickness", motorBase_Thickness]
+        ],
+        matches = [for (kv = params) if (kv[0] == key) kv[1]])
+    assert(
+        len(matches) > 0,
+        str("Unknown TT motor parameter '", name, "', expected one of: ", [for (kv = params) kv[0]]))
+    matches[0];
+
+// TODO: decide whether to keep parameterized computation helpers as standalone get_tt_motor_*() functions
+// or also expose default-argument equivalents via get_tt_motor_parameter().
+function get_tt_motor_shaft_placeholder_round_length(gearbox_clearance = placeholder_Shaft_Gearbox_Clearance) =
+    assert(is_num(gearbox_clearance) && gearbox_clearance >= 0, "gearbox_clearance must be a non-negative number")
+    let(
+        raw_len = wheelShaft_Round_Length - gearBox_Width / 2 - gearbox_clearance,
         round_len = abs(raw_len) < 1e-6 ? 0 : raw_len)
-    assert(gearBox_Width > 0, "gearBox_Width must be positive")
-    assert(gearbox_clearance >= 0, "gearbox_clearance must be non-negative")
     assert(round_len >= 0, "gearbox_clearance leaves negative exposed round shaft length")
     round_len;
 
-function tt_motor_shaft_test_outer_diameter(hub_diameter = 0, clearance = placeholder_Shaft_Clearance) =
-    assert(hub_diameter >= 0, "hub_diameter must be non-negative")
-    assert(clearance >= 0, "clearance must be non-negative")
-    max(hub_diameter > 0 ? hub_diameter + 4 : 0, tt_motor_shaft_diameter() + 2 * clearance + 8);
+// TODO: see TODO above get_tt_motor_shaft_placeholder_round_length() regarding parameterized helpers.
+function get_tt_motor_shaft_test_outer_diameter(hub_diameter = 0, clearance = placeholder_Shaft_Clearance) =
+    assert(is_num(hub_diameter) && hub_diameter >= 0, "hub_diameter must be a non-negative number")
+    assert(is_num(clearance) && clearance >= 0, "clearance must be a non-negative number")
+    max(hub_diameter > 0 ? hub_diameter + 4 : 0, wheelShaft_Diameter + 2 * clearance + 8);
 
 // pre-calculated values
+wheelShaft_Round_Length = wheelShaft_Length / 2 - wheelShaft_DD_Length;
 motor_Side_Offset = (gearBox_Width - motorBase_Thickness) / 2;
 motor_Box_Width = max(
     motorBase_Thickness,
@@ -171,16 +190,35 @@ placeholder_Neg_X_Extent = max(
     motor_Side_Offset + motor_Box_Width / 2 + placeholder_Clearance);
 preview_Placeholder_Offset = preview_Pos_X_Extent + placeholder_Neg_X_Extent + preview_Gap;
 
-function origin_lengthwise_offset(mode) =
+function get_tt_motor_origin_lengthwise_offset(mode = origin_Lengthwise) =
     mode == "shaft" ? -wheelShaft_Offset :
     mode == "front" ? 0 :
     assert(false, str("Unknown origin_Lengthwise mode: ", mode));
 
-function origin_heightwise_offset(mode) =
+function _tt_motor_origin_heightwise_offset(mode) =
     mode == "shaft" ? 0 :
-    mode == "top" ? tt_motor_gearbox_height() / 2 :
-    mode == "bottom" ? -tt_motor_gearbox_height() / 2 :
+    mode == "top" ? gearBox_Height / 2 :
+    mode == "bottom" ? -gearBox_Height / 2 :
     assert(false, str("Unknown origin_Heightwise mode: ", mode));
+
+module _tt_motor_validate_gearbox_dimensions()
+{
+    assert(is_num(gearBox_Height) && gearBox_Height > 0, "gearBox_Height must be positive");
+    assert(is_num(gearBox_Width) && gearBox_Width > 0, "gearBox_Width must be positive");
+}
+
+module _tt_motor_validate_shaft_dimensions()
+{
+    assert(is_num(wheelShaft_Diameter) && wheelShaft_Diameter > 0, "wheelShaft_Diameter must be positive");
+    assert(is_num(wheelShaft_DD_Length) && wheelShaft_DD_Length > 0, "wheelShaft_DD_Length must be positive");
+    assert(
+        is_num(wheelShaft_Length) && wheelShaft_Length > 2 * wheelShaft_DD_Length,
+        "wheelShaft_Length must be greater than 2 * wheelShaft_DD_Length");
+    assert(is_num(wheelShaft_DD_Thickness) && wheelShaft_DD_Thickness > 0, "wheelShaft_DD_Thickness must be positive");
+    assert(
+        wheelShaft_DD_Thickness <= wheelShaft_Diameter,
+        "wheelShaft_DD_Thickness must not exceed wheelShaft_Diameter");
+}
 
 module rounded_square_extruded(
     sx,
@@ -213,6 +251,8 @@ module rounded_square_extruded(
 
 module shaft(angle)
 {
+    _tt_motor_validate_shaft_dimensions();
+
     rotate([0, 0, angle])
         difference ()
         {
@@ -231,7 +271,7 @@ module shaft(angle)
 
     module axle_shaft()
     {
-        round_part_length = wheel_shaft_round_part_length();
+        round_part_length = wheelShaft_Round_Length;
 
         cylinder(d = wheelShaft_Diameter, h = round_part_length, center=false);
 
@@ -355,9 +395,11 @@ module tt_motor_preview(
     assert(is_bool(show_body), "show_body must be a boolean");
     assert(is_bool(show_shaft), "show_shaft must be a boolean");
     assert(is_bool(show_seam), "show_seam must be a boolean");
+    _tt_motor_validate_gearbox_dimensions();
+    _tt_motor_validate_shaft_dimensions();
 
-    origin_x = origin_heightwise_offset(origin_heightwise);
-    origin_y = origin_lengthwise_offset(origin_lengthwise);
+    origin_x = _tt_motor_origin_heightwise_offset(origin_heightwise);
+    origin_y = get_tt_motor_origin_lengthwise_offset(origin_lengthwise);
 
     if (show_body || show_shaft || $children > 0)
         translate([origin_x, origin_y, 0])
@@ -460,7 +502,7 @@ module tt_motor_preview(
                     if ($children > 0)
                         rotate([0, 0, shaft_angle])
                         {
-                            round_part_length = wheel_shaft_round_part_length();
+                            round_part_length = wheelShaft_Round_Length;
 
                             translate([0, 0, round_part_length])
                                 children(0);
@@ -492,7 +534,7 @@ function _tt_motor_body_height() =
         belt_Buckle_Width,
         belt_Width,
         hook_Depth,
-        motor130_body_diameter());
+        get_motor130_body_diameter());
 
 function _tt_motor_placeholder_motor_box_height() = _tt_motor_body_height();
 
@@ -524,6 +566,8 @@ module tt_motor_placeholder(
     assert(hole_length > 0, "hole_length must be positive");
     assert(clearance >= 0, "clearance must be non-negative");
     assert(hole_diameter > 0, "hole_diameter must be positive");
+    _tt_motor_validate_gearbox_dimensions();
+    assert(is_num(wheelShaft_Diameter) && wheelShaft_Diameter > 0, "wheelShaft_Diameter must be positive");
 
     motor_rear_y = _tt_motor_placeholder_motor_rear_y();
     assert(motor_rear_y > gearBox_Length, "motor rear extent must exceed gearBox_Length");
@@ -531,7 +575,7 @@ module tt_motor_placeholder(
     motor_box_length = motor_rear_y + clearance - motor_box_front_y;
     motor_box_height = _tt_motor_placeholder_motor_box_height();
 
-    translate([origin_heightwise_offset(origin_heightwise), origin_lengthwise_offset(origin_lengthwise), 0])
+    translate([_tt_motor_origin_heightwise_offset(origin_heightwise), get_tt_motor_origin_lengthwise_offset(origin_lengthwise), 0])
         union()
         {
             // main gearbox box
@@ -614,8 +658,8 @@ module tt_motor_test_enclosure(
         str("Unknown part '", part, "', expected one of: both, pos_z, neg_z"));
     assert(is_bool(assembled), "assembled must be a boolean");
 
-    origin_x = origin_heightwise_offset(origin_heightwise);
-    origin_y = origin_lengthwise_offset(origin_lengthwise);
+    origin_x = _tt_motor_origin_heightwise_offset(origin_heightwise);
+    origin_y = get_tt_motor_origin_lengthwise_offset(origin_lengthwise);
 
     ext = _tt_motor_placeholder_extents(clearance);
     outer_min_x = ext[0] - min_wall_thickness;
@@ -735,8 +779,8 @@ module tt_motor_projection(
             "WARNING: tt_motor_projection(): low curve resolution ($fn=", $fn, ", $fa=", $fa, ", $fs=", $fs,
             "); circular holes and corner roundings may export as coarse polygons. Set e.g. $fn = 64."));
 
-    origin_x = origin_heightwise_offset(origin_heightwise);
-    origin_y = origin_lengthwise_offset(origin_lengthwise);
+    origin_x = _tt_motor_origin_heightwise_offset(origin_heightwise);
+    origin_y = get_tt_motor_origin_lengthwise_offset(origin_lengthwise);
 
     side_half_x = _tt_motor_preview_half_height();
     // rotate([0, -90, 0]) maps local Z -> X' = -Z, so top view min X = -(max local Z)
@@ -785,19 +829,18 @@ module tt_motor_projection(
 */
 module tt_motor_shaft_placeholder(
     clearance = placeholder_Shaft_Clearance,
-    dd_length = tt_motor_shaft_dd_length(),
-    round_length = wheel_shaft_round_part_length(),
+    dd_length = wheelShaft_DD_Length,
+    round_length = wheelShaft_Round_Length,
     dd_below_length = placeholder_Shaft_DD_Below_Length)
 {
     assert(clearance >= 0, "clearance must be non-negative");
     assert(dd_length > 0, "dd_length must be positive");
     assert(round_length >= 0, "round_length must be non-negative");
     assert(dd_below_length >= 0, "dd_below_length must be non-negative");
+    _tt_motor_validate_shaft_dimensions();
 
-    shaft_diameter = tt_motor_shaft_diameter();
-    dd_thickness = tt_motor_shaft_dd_thickness();
-    effective_diameter = shaft_diameter + 2 * clearance;
-    effective_dd_thickness = dd_thickness + 2 * clearance;
+    effective_diameter = wheelShaft_Diameter + 2 * clearance;
+    effective_dd_thickness = wheelShaft_DD_Thickness + 2 * clearance;
     has_round_collar = round_length > 1e-6;
 
     union()
@@ -823,8 +866,8 @@ module tt_motor_shaft_placeholder(
     TODO: support optional M2 retaining screw hole / head recess once added to tt_motor_shaft_placeholder().
 */
 module tt_motor_shaft_hole_test(
-    shaft_depth = tt_motor_shaft_dd_length() + tt_motor_shaft_placeholder_round_length(),
-    height = 2 * tt_motor_shaft_dd_length(),
+    shaft_depth = wheelShaft_DD_Length + get_tt_motor_shaft_placeholder_round_length(),
+    height = 2 * wheelShaft_DD_Length,
     outer_diameter = undef,
     hub_diameter = 0,
     base_height = 2.0,
@@ -833,21 +876,21 @@ module tt_motor_shaft_hole_test(
     assert(
         $children == 1,
         str("tt_motor_shaft_hole_test requires exactly 1 child (cutting placeholder), got ", $children));
+    _tt_motor_validate_shaft_dimensions();
 
-    shaft_diameter = tt_motor_shaft_diameter();
     eff_outer_diameter = is_undef(outer_diameter)
-        ? tt_motor_shaft_test_outer_diameter(hub_diameter = hub_diameter)
+        ? get_tt_motor_shaft_test_outer_diameter(hub_diameter = hub_diameter)
         : outer_diameter;
 
     assert(shaft_depth >= 0, "shaft_depth must be non-negative");
     assert(height > 0, "height must be positive");
-    assert(eff_outer_diameter > shaft_diameter, "outer_diameter must exceed shaft diameter");
+    assert(eff_outer_diameter > wheelShaft_Diameter, "outer_diameter must exceed shaft diameter");
     assert(hub_diameter >= 0, "hub_diameter must be non-negative");
     assert(base_height > 0, "base_height must be positive");
     if (hub_diameter > 0)
     {
         assert(eff_outer_diameter >= hub_diameter, "outer_diameter must be at least hub_diameter");
-        assert(hub_diameter > shaft_diameter, "hub_diameter must exceed shaft diameter");
+        assert(hub_diameter > wheelShaft_Diameter, "hub_diameter must exceed shaft diameter");
     }
 
     total_height = max(height, shaft_depth);
@@ -1032,7 +1075,7 @@ module _preview_demo_wheel(diameter = 34, width = 8)
     tire_thickness = 2.5;
     rim_outer_d = diameter - 2 * tire_thickness;
     rim_inner_d = rim_outer_d - 3;
-    hub_diameter = max(10, tt_motor_shaft_diameter() + 3);
+    hub_diameter = max(10, wheelShaft_Diameter + 3);
     spoke_count = 5;
     spoke_width = 2.4;
     rim_thickness = width - 1.5;
@@ -1064,7 +1107,7 @@ module _preview_demo_wheel(diameter = 34, width = 8)
         difference()
         {
             cylinder(d = hub_diameter, h = width);
-            translate([0, 0, tt_motor_shaft_dd_length()])
+            translate([0, 0, wheelShaft_DD_Length])
                 rotate([180, 0, 0])
                     tt_motor_shaft_placeholder(
                         round_length = EPSILON,
@@ -1167,8 +1210,8 @@ module _tt_motor_scene()
     else if (preview_Mode == "placeholder_shaft")
     {
         shaft_test_offset =
-            (tt_motor_shaft_diameter() + 2 * placeholder_Shaft_Clearance) / 2 +
-            tt_motor_shaft_test_outer_diameter() / 2 +
+            (wheelShaft_Diameter + 2 * placeholder_Shaft_Clearance) / 2 +
+            get_tt_motor_shaft_test_outer_diameter() / 2 +
             preview_Gap;
 
         rotate([0, 0, preview_Shaft_Angle])

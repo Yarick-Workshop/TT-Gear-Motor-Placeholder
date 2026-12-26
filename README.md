@@ -9,7 +9,7 @@ Use this library to visualize a TT motor (with optional wheels) inside your robo
 ## Files
 
 - [TT-Motor-Library.scad](TT-Motor-Library.scad) — main TT gearbox motor model (`tt_motor_preview()`), cutout placeholders (`tt_motor_placeholder()`, `tt_motor_shaft_placeholder()`), fit tests (`tt_motor_shaft_hole_test()`, `tt_motor_test_enclosure()`), 2D orthographic projections (`tt_motor_projection()`), belt/hook geometry, and OpenSCAD Customizer settings.
-- [Motor-130-Library.scad](Motor-130-Library.scad) — 130-size DC motor sub-assembly (`motor130_preview()`, `motor130_body_diameter()`), included automatically by `TT-Motor-Library.scad`.
+- [Motor-130-Library.scad](Motor-130-Library.scad) — 130-size DC motor sub-assembly (`motor130_preview()`, `get_motor130_body_diameter()`), included automatically by `TT-Motor-Library.scad`.
 
 ## Quick Start (`use <TT-Motor-Library.scad>`)
 
@@ -78,19 +78,28 @@ rotate([0, -90, 0])
 
 ## Helper Functions
 
-- `tt_motor_gearbox_height()` — returns `gearBox_Height` (`22.44` mm by default) so callers can derive vertical shaft placement and cavity floor thickness without hard-coding dimensions.
-- `wheel_shaft_round_part_length()` — returns the distance from shaft center to the DD shoulder (`wheelShaft_Length / 2 - wheelShaft_DD_Length`, `11` mm by default).
-- `tt_motor_shaft_diameter()` — returns `wheelShaft_Diameter` (`5.5` mm by default).
-- `tt_motor_shaft_dd_thickness()` — returns `wheelShaft_DD_Thickness` (`3.7` mm by default).
-- `tt_motor_shaft_dd_length()` — returns `wheelShaft_DD_Length` (`6` mm by default).
-- `tt_motor_shaft_placeholder_round_length(gearbox_clearance = placeholder_Shaft_Gearbox_Clearance)` — returns the round collar length stopping `gearbox_clearance` (`1.0` mm by default) short of the gearbox wall (`0.65` mm with defaults).
-- `tt_motor_shaft_test_outer_diameter(hub_diameter = 0, clearance = placeholder_Shaft_Clearance)` — returns a safe outer diameter for `tt_motor_shaft_hole_test()`.
+See `get_tt_motor_parameter()` in [TT-Motor-Library.scad](TT-Motor-Library.scad) for the full list of supported parameter names and current default dimension values.
+
+- `get_tt_motor_parameter(name)` — Case-insensitive lookup for physical TT motor dimensions not passed explicitly as module arguments (for example, `"gearbox_height"`, `"gearbox_width"`, `"shaft_offset"`, `"shaft_diameter"`, `"shaft_dd_length"`, `"shaft_round_length"`). Triggers an `assert` if `name` is not a string or does not match a known parameter.
+  - **Returns:** The matching dimension value from [TT-Motor-Library.scad](TT-Motor-Library.scad)
+  - **Mounting hole coordinate conventions:**
+    - `"mounting_hole_couple_offset"` is measured along local `+Y` from the **gearbox front face** (`origin_lengthwise = "front"`), **not** from the default `"shaft"` origin (place at `Y = get_tt_motor_origin_lengthwise_offset(mode) + get_tt_motor_parameter("mounting_hole_couple_offset")`).
+    - `"mounting_hole_couple_distance"` is the center-to-center separation between the two rear mounting holes along the local `X` (gearbox height) axis, at `±distance / 2` from the gearbox centerline (matching world `Z` after `rotate([0, -90, 0])`).
+    - `"mounting_hole_single_offset"` returns a **positive** distance ahead of the gearbox front face, so relative to the gearbox front face the front lug hole sits at local `Y = -get_tt_motor_parameter("mounting_hole_single_offset")` (or `Y = get_tt_motor_origin_lengthwise_offset(mode) - get_tt_motor_parameter("mounting_hole_single_offset")` for a given `origin_lengthwise` mode).
+- `get_tt_motor_shaft_placeholder_round_length(gearbox_clearance = placeholder_Shaft_Gearbox_Clearance)` — Round collar length stopping `gearbox_clearance` short of the gearbox wall. Snaps values within `1e-6` of `0` (`abs(raw_len) < 1e-6`) to `0` and asserts non-negative `gearbox_clearance` and result.
+  - **Returns:** `get_tt_motor_parameter("shaft_round_length") - get_tt_motor_parameter("gearbox_width") / 2 - gearbox_clearance`
+- `get_tt_motor_shaft_test_outer_diameter(hub_diameter = 0, clearance = placeholder_Shaft_Clearance)` — Safe outer diameter for `tt_motor_shaft_hole_test()`.
+  - **Returns:** `max(hub_diameter > 0 ? hub_diameter + 4 : 0, get_tt_motor_parameter("shaft_diameter") + 2 * clearance + 8)`
+- `get_tt_motor_origin_lengthwise_offset(mode = origin_Lengthwise)` — Lengthwise (`Y`) translation offset for aligning `"shaft"` (default) or `"front"` (case-sensitive) at `Y = 0`, matching `tt_motor_preview()` and `tt_motor_placeholder()`. Triggers an `assert` on unknown modes.
+  - **Returns:** `-get_tt_motor_parameter("shaft_offset")` for `"shaft"`, or `0` for `"front"`
+- `get_motor130_body_diameter()` — Outer diameter of the 130 DC motor body (`20` mm). Defined in [Motor-130-Library.scad](Motor-130-Library.scad) and re-exported when importing `use <TT-Motor-Library.scad>`.
+  - **Returns:** `20`
 
 ## Shaft Cutouts & Fit Calibration (`tt_motor_shaft_placeholder`, `tt_motor_shaft_hole_test`)
 
-`tt_motor_shaft_placeholder(clearance = placeholder_Shaft_Clearance, dd_length = tt_motor_shaft_dd_length(), round_length = wheel_shaft_round_part_length(), dd_below_length = placeholder_Shaft_DD_Below_Length)` produces a **vertical** negative-volume shaft half for cutting sockets into wheels and hubs (DD flats at `±Y`, curved faces at `±X`): `Z = 0` marks the physical DD shaft tip, the DD section spans `[-dd_below_length, dd_length]` (extending below `Z = 0` by `20` mm by default to cut clean through-DD holes for easy post-print filing; set `dd_below_length = 0` for a blind pocket), and the round collar spans `[dd_length, dd_length + round_length]` (`wheel_shaft_round_part_length() = 11` mm by default). Its default clearance (`placeholder_Shaft_Clearance = 0.1` mm) is separate from the motor housing's `placeholder_Clearance` (`0.5` mm).
+`tt_motor_shaft_placeholder(clearance = placeholder_Shaft_Clearance, dd_length = get_tt_motor_parameter("shaft_dd_length"), round_length = get_tt_motor_parameter("shaft_round_length"), dd_below_length = placeholder_Shaft_DD_Below_Length)` produces a **vertical** negative-volume shaft half for cutting sockets into wheels and hubs (DD flats at `±Y`, curved faces at `±X`): `Z = 0` marks the physical DD shaft tip, the DD section spans `[-dd_below_length, dd_length]` (extending below `Z = 0` by `20` mm by default to cut clean through-DD holes for easy post-print filing; set `dd_below_length = 0` for a blind pocket), and the round collar spans `[dd_length, dd_length + round_length]` (`get_tt_motor_parameter("shaft_round_length") = 11` mm by default). Its default clearance (`placeholder_Shaft_Clearance = 0.1` mm) is separate from the motor housing's `placeholder_Clearance` (`0.5` mm).
 
-`tt_motor_shaft_hole_test(shaft_depth = tt_motor_shaft_dd_length() + tt_motor_shaft_placeholder_round_length(), height = 2 * tt_motor_shaft_dd_length(), outer_diameter = undef, hub_diameter = 0, base_height = 2.0, shaft_slot_angle = 0)` prints a compact calibration puck (`12` mm tall by default = `2 * wheelShaft_DD_Length`) with `shaft_depth = 6.65` mm (`6.0` mm DD + `0.65` mm round collar, leaving `1.0` mm clearance to the gearbox body) for tuning `clearance`. When `outer_diameter` is omitted (`undef`), it defaults to `tt_motor_shaft_test_outer_diameter(hub_diameter = hub_diameter)`. It requires **exactly 1 child** (the cutting placeholder), which must extend at least `shaft_depth` above `Z = 0` (pass `shaft_depth = tt_motor_shaft_dd_length()` when testing `round_length = 0`):
+`tt_motor_shaft_hole_test(shaft_depth = get_tt_motor_parameter("shaft_dd_length") + get_tt_motor_shaft_placeholder_round_length(), height = 2 * get_tt_motor_parameter("shaft_dd_length"), outer_diameter = undef, hub_diameter = 0, base_height = 2.0, shaft_slot_angle = 0)` prints a compact calibration puck (`12` mm tall by default = `2 * wheelShaft_DD_Length`) with `shaft_depth = 6.65` mm (`6.0` mm DD + `0.65` mm round collar, leaving `1.0` mm clearance to the gearbox body) for tuning `clearance`. When `outer_diameter` is omitted (`undef`), it defaults to `get_tt_motor_shaft_test_outer_diameter(hub_diameter = hub_diameter)`. It requires **exactly 1 child** (the cutting placeholder), which must extend at least `shaft_depth` above `Z = 0` (pass `shaft_depth = get_tt_motor_parameter("shaft_dd_length")` when testing `round_length = 0`):
 
 ```openscad
 use <TT-Motor-Library.scad>
