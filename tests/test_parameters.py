@@ -75,9 +75,10 @@ def extract_parameter_entries(source: str) -> list[tuple[str, str]]:
             "Could not locate `params = [...]` inside `get_tt_motor_parameter(name)`"
         )
 
+    body_no_comments = re.sub(r"//[^\n]*", "", block_match.group("body"))
     entries = [
         (m.group("key"), m.group("expr").strip())
-        for m in PARAM_ENTRY_RE.finditer(block_match.group("body"))
+        for m in PARAM_ENTRY_RE.finditer(body_no_comments)
     ]
     if not entries:
         raise AssertionError("No parameter entries matched inside `params = [...]`")
@@ -93,10 +94,12 @@ def extract_parameter_entries(source: str) -> list[tuple[str, str]]:
     return entries
 
 
-def extract_physical_customizer_vars(source: str) -> dict[str, str]:
-    """Extract top-level Customizer variables (before /* [Hidden] */) not in ignored sections/vars."""
+def extract_customizer_metadata(source: str) -> tuple[dict[str, str], set[str], set[str]]:
+    """Extract non-ignored physical Customizer vars, all pre-Hidden sections, and all vars in non-ignored sections."""
     current_section: str | None = None
     physical_vars: dict[str, str] = {}
+    all_sections: set[str] = set()
+    non_ignored_section_vars: set[str] = set()
 
     for line in source.splitlines():
         sec_match = CUSTOMIZER_SECTION_RE.match(line)
@@ -104,6 +107,7 @@ def extract_physical_customizer_vars(source: str) -> dict[str, str]:
             current_section = sec_match.group("section").strip()
             if current_section == "Hidden":
                 break
+            all_sections.add(current_section)
             continue
 
         if current_section is None or current_section in IGNORED_CUSTOMIZER_SECTIONS:
@@ -114,17 +118,32 @@ def extract_physical_customizer_vars(source: str) -> dict[str, str]:
             continue
 
         var_name = var_match.group("name")
+        non_ignored_section_vars.add(var_name)
         if var_name not in IGNORED_CUSTOMIZER_VARS:
             physical_vars[var_name] = current_section
 
-    return physical_vars
+    return physical_vars, all_sections, non_ignored_section_vars
 
 
 def test_customizer_drift(source: str, entries: list[tuple[str, str]]) -> None:
-    """Verify every non-ignored physical Customizer variable is referenced by get_tt_motor_parameter()."""
-    physical_vars = extract_physical_customizer_vars(source)
+    """Verify every non-ignored physical Customizer variable is referenced and no ignored entries are stale."""
+    physical_vars, all_sections, non_ignored_section_vars = extract_customizer_metadata(source)
     if not physical_vars:
         raise AssertionError("Customizer regex matched zero physical variables")
+
+    stale_sections = sorted(IGNORED_CUSTOMIZER_SECTIONS - all_sections)
+    if stale_sections:
+        raise AssertionError(
+            "Stale entries in IGNORED_CUSTOMIZER_SECTIONS not found in TT-Motor-Library.scad:\n  - "
+            + "\n  - ".join(stale_sections)
+        )
+
+    stale_vars = sorted(IGNORED_CUSTOMIZER_VARS - non_ignored_section_vars)
+    if stale_vars:
+        raise AssertionError(
+            "Stale entries in IGNORED_CUSTOMIZER_VARS not found in non-ignored sections of TT-Motor-Library.scad:\n  - "
+            + "\n  - ".join(stale_vars)
+        )
 
     referenced_identifiers: set[str] = set()
     for _, expr in entries:
@@ -186,9 +205,14 @@ def test_positive_use_and_case_insensitivity(entries: list[tuple[str, str]]) -> 
 
     # Also check the remaining parameterized helpers and re-exported Motor-130 getter under `use <>`.
     lines.extend([
-        'assert(is_num(get_tt_motor_shaft_placeholder_round_length()), "placeholder round length not numeric");',
-        'assert(is_num(get_tt_motor_shaft_test_outer_diameter()), "shaft test outer diameter not numeric");',
-        'assert(get_tt_motor_shaft_test_outer_diameter(hub_diameter = 12) == 16, "custom hub_diameter mismatch");',
+        'assert(abs(get_tt_motor_shaft_placeholder_round_length() - 0.65) < 1e-9, "default placeholder round length mismatch");',
+        'assert(abs(get_tt_motor_shaft_placeholder_round_length(0) - 1.65) < 1e-9, "zero-clearance placeholder round length mismatch");',
+        'assert(get_tt_motor_shaft_placeholder_round_length(1.65) == 0, "exact boundary zero-snap mismatch");',
+        'assert(get_tt_motor_shaft_placeholder_round_length(1.65 + 5e-7) == 0, "epsilon zero-snap mismatch");',
+        'assert(abs(get_tt_motor_shaft_test_outer_diameter() - 13.7) < 1e-9, "default shaft test outer diameter mismatch");',
+        'assert(abs(get_tt_motor_shaft_test_outer_diameter(hub_diameter = 12) - 16) < 1e-9, "custom hub_diameter mismatch");',
+        'assert(abs(get_tt_motor_shaft_test_outer_diameter(clearance = 0.5) - 14.5) < 1e-9, "custom clearance mismatch");',
+        'assert(abs(get_tt_motor_shaft_test_outer_diameter(hub_diameter = 10, clearance = 0.5) - 14.5) < 1e-9, "custom hub_diameter + clearance mismatch");',
         'assert(get_tt_motor_origin_lengthwise_offset() == -get_tt_motor_parameter("shaft_offset"), "default origin offset mismatch");',
         'assert(get_tt_motor_origin_lengthwise_offset("shaft") == -get_tt_motor_parameter("shaft_offset"), "shaft origin offset mismatch");',
         'assert(get_tt_motor_origin_lengthwise_offset("front") == 0, "front origin offset mismatch");',
@@ -264,6 +288,68 @@ def test_negative_cases() -> None:
             )
 
 
+def test_parameterized_helper_negative_cases() -> None:
+    """Verify negative and non-numeric arguments trigger clean assertions in parameterized helpers."""
+    cases = [
+        ("get_tt_motor_shaft_placeholder_round_length(-0.1)", "gearbox_clearance must be a non-negative number"),
+        ("get_tt_motor_shaft_placeholder_round_length(2.0)", "gearbox_clearance leaves negative exposed round shaft length"),
+        ('get_tt_motor_shaft_placeholder_round_length("1")', "gearbox_clearance must be a non-negative number"),
+        ("get_tt_motor_shaft_placeholder_round_length(undef)", "gearbox_clearance must be a non-negative number"),
+        ("get_tt_motor_shaft_placeholder_round_length(true)", "gearbox_clearance must be a non-negative number"),
+        ("get_tt_motor_shaft_placeholder_round_length([])", "gearbox_clearance must be a non-negative number"),
+        ("get_tt_motor_shaft_test_outer_diameter(hub_diameter = -1)", "hub_diameter must be a non-negative number"),
+        ("get_tt_motor_shaft_test_outer_diameter(clearance = -0.1)", "clearance must be a non-negative number"),
+        ('get_tt_motor_shaft_test_outer_diameter(hub_diameter = "1")', "hub_diameter must be a non-negative number"),
+        ("get_tt_motor_shaft_test_outer_diameter(hub_diameter = undef)", "hub_diameter must be a non-negative number"),
+        ("get_tt_motor_shaft_test_outer_diameter(hub_diameter = true)", "hub_diameter must be a non-negative number"),
+        ("get_tt_motor_shaft_test_outer_diameter(hub_diameter = [])", "hub_diameter must be a non-negative number"),
+        ('get_tt_motor_shaft_test_outer_diameter(clearance = "0.1")', "clearance must be a non-negative number"),
+        ("get_tt_motor_shaft_test_outer_diameter(clearance = undef)", "clearance must be a non-negative number"),
+        ("get_tt_motor_shaft_test_outer_diameter(clearance = true)", "clearance must be a non-negative number"),
+        ("get_tt_motor_shaft_test_outer_diameter(clearance = [])", "clearance must be a non-negative number"),
+    ]
+
+    for call_expr, expected_error in cases:
+        scad_code = (
+            f"use <{LIBRARY_PATH.as_posix()}>\n"
+            f"_val = {call_expr};\n"
+            f"echo(_val);\n"
+        )
+        returncode, combined = run_openscad(scad_code)
+        if "ERROR: Assertion" not in combined or expected_error not in combined:
+            raise AssertionError(
+                f"Negative test {call_expr} did not fail with expected assertion "
+                f"'{expected_error}' (exit {returncode}):\n{combined}"
+            )
+
+
+def test_drawing_module_dimension_assertions() -> None:
+    """Verify drawing modules validate core gearbox and shaft Customizer dimensions."""
+    cases = [
+        ("preview", ["-D", "gearBox_Height=0"], "gearBox_Height must be positive"),
+        ("preview", ["-D", "gearBox_Width=0"], "gearBox_Width must be positive"),
+        ("preview", ["-D", "wheelShaft_Diameter=0"], "wheelShaft_Diameter must be positive"),
+        ("preview", ["-D", "wheelShaft_DD_Length=0"], "wheelShaft_DD_Length must be positive"),
+        ("preview", ["-D", "wheelShaft_Length=12"], "wheelShaft_Length must be greater than 2 * wheelShaft_DD_Length"),
+        ("preview", ["-D", "wheelShaft_DD_Thickness=0"], "wheelShaft_DD_Thickness must be positive"),
+        ("preview", ["-D", "wheelShaft_DD_Thickness=6"], "wheelShaft_DD_Thickness must not exceed wheelShaft_Diameter"),
+        ("placeholder", ["-D", "gearBox_Height=0"], "gearBox_Height must be positive"),
+        ("placeholder", ["-D", "gearBox_Width=0"], "gearBox_Width must be positive"),
+        ("placeholder", ["-D", "wheelShaft_Diameter=0"], "wheelShaft_Diameter must be positive"),
+        ("shaft_test", ["-D", "wheelShaft_DD_Thickness=6"], "wheelShaft_DD_Thickness must not exceed wheelShaft_Diameter"),
+    ]
+
+    for mode, overrides, expected_error in cases:
+        scad_code = f"include <{LIBRARY_PATH.as_posix()}>\n"
+        extra_args = ["-D", f'preview_Mode="{mode}"', *overrides]
+        returncode, combined = run_openscad(scad_code, extra_args=extra_args)
+        if "ERROR: Assertion" not in combined or expected_error not in combined:
+            raise AssertionError(
+                f"Drawing module validation test (mode={mode}, {overrides}) did not fail with "
+                f"expected assertion '{expected_error}' (exit {returncode}):\n{combined}"
+            )
+
+
 def test_origin_helpers_and_naming_convention() -> None:
     """Verify function naming rules (get_* or _*), origin helper assertions, and heightwise module usage."""
     for scad_path in (LIBRARY_PATH, MOTOR130_LIBRARY_PATH):
@@ -322,6 +408,12 @@ def main() -> int:
 
     test_negative_cases()
     print("PASS: Negative assertion cases (10 invalid inputs)")
+
+    test_parameterized_helper_negative_cases()
+    print("PASS: Parameterized helper negative cases (16 invalid inputs)")
+
+    test_drawing_module_dimension_assertions()
+    print("PASS: Drawing module dimension validation (11 invalid dimension cases)")
 
     test_origin_helpers_and_naming_convention()
     print("PASS: Function naming convention & origin helper tests")
